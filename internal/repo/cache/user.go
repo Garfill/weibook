@@ -15,14 +15,14 @@ var ErrUserNotFound = redis.Nil // redis 特定错误
 // 中间件团队最佳实现
 // 统一内存，可以传入多个实现（redis，memcache, memory)
 
-type MiddleCache interface {
-  Get(ctx context.Context, key string) (any, error)
-  Set(ctx context.Context, key string, val interface{}, expiration time.Duration)
-}
-
-type UserMiddleCache struct {
-  cache MiddleCache
-}
+//type MiddleCache interface {
+//  Get(ctx context.Context, key string) (any, error)
+//  Set(ctx context.Context, key string, val interface{}, expiration time.Duration)
+//}
+//
+//type UserMiddleCache struct {
+//  cache MiddleCache
+//}
 
 // ------end-----
 

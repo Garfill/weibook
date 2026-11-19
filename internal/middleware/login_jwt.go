@@ -5,7 +5,7 @@ import (
   "strings"
   "time"
   "weibook/internal/variable"
-  web "weibook/internal/web/user"
+  webjwt "weibook/internal/web"
 
   "github.com/gin-gonic/gin"
   "github.com/golang-jwt/jwt/v5"
@@ -53,7 +53,7 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
     }
     segs := strings.Split(authCode, " ")
     tokenStr := segs[1]
-    var userClaim web.UserClaim
+    var userClaim webjwt.UserClaim
     token, err := jwt.ParseWithClaims(tokenStr, &userClaim, func(token *jwt.Token) (any, error) {
       return variable.JWTEncryptKey, nil
     })

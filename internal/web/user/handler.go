@@ -7,6 +7,7 @@ import (
   "strconv"
   "time"
   "weibook/internal/domain"
+  "weibook/internal/result"
   "weibook/internal/service"
   "weibook/internal/web"
 
@@ -22,7 +23,7 @@ type UserHandler struct {
   emailRegexp    *regexp.Regexp
   idRegexp       *regexp.Regexp
   phoneExp       *regexp.Regexp
-  web.JwtHandler
+  webjwt.JwtHandler
 }
 
 const biz = "login"
@@ -262,7 +263,7 @@ func (u *UserHandler) ProfileByJwt(ctx *gin.Context) {
     ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "系统错误"})
     return
   }
-  uc, ok := userInfo.(web.UserClaim)
+  uc, ok := userInfo.(webjwt.UserClaim)
   if !ok {
     // 断言失败
     ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "系统错误"})
@@ -286,7 +287,7 @@ func (u *UserHandler) LoginSMS(ctx *gin.Context) {
   }
   var req Req
   if err := ctx.ShouldBind(&req); err != nil {
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Code: 4,
       Msg:  "请输入正确的手机号/验证码",
     })
@@ -295,14 +296,14 @@ func (u *UserHandler) LoginSMS(ctx *gin.Context) {
   // todo 手机号校验
   ok, err := u.codeSvc.Verify(ctx, biz, req.Code, req.Phone)
   if err != nil {
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Code: 5,
       Msg:  "系统错误",
     })
     return
   }
   if !ok {
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Code: 4,
       Msg:  "请输入正确的手机号/验证码",
     })
@@ -313,7 +314,7 @@ func (u *UserHandler) LoginSMS(ctx *gin.Context) {
   // 有可能是新用户，通过手机号注册
   user, err := u.svc.FindOrCreate(ctx, req.Phone)
   if err != nil {
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Code: 5,
       Msg:  "系统错误",
     })
@@ -323,7 +324,7 @@ func (u *UserHandler) LoginSMS(ctx *gin.Context) {
   // 创建新的用户，设置 jwt 登录状态
   err = u.JwtHandler.SetJwtToken(ctx, user.Id)
   if err != nil {
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Code: 5,
       Msg:  "系统错误",
     })
@@ -331,7 +332,7 @@ func (u *UserHandler) LoginSMS(ctx *gin.Context) {
   }
 
   // 登录成功
-  ctx.JSON(http.StatusOK, web.Result{
+  ctx.JSON(http.StatusOK, result.Result{
     Code: 0,
     Msg:  "验证码校验成功",
   })
@@ -344,7 +345,7 @@ func (u *UserHandler) SendLoginSMSCode(ctx *gin.Context) {
   }
   var req Req
   if err := ctx.ShouldBindJSON(&req); err != nil {
-    ctx.JSON(http.StatusBadRequest, web.Result{
+    ctx.JSON(http.StatusBadRequest, result.Result{
       Code: 4,
       Msg:  "请输入正确的手机号/验证码",
     })
@@ -356,7 +357,7 @@ func (u *UserHandler) SendLoginSMSCode(ctx *gin.Context) {
     return
   }
   if !ok {
-    ctx.JSON(http.StatusBadRequest, web.Result{
+    ctx.JSON(http.StatusBadRequest, result.Result{
       Code: 4,
       Msg:  "请输入正确的手机号/验证码",
     })
@@ -365,15 +366,15 @@ func (u *UserHandler) SendLoginSMSCode(ctx *gin.Context) {
   err = u.codeSvc.Send(ctx, biz, req.Phone)
   switch err {
   case nil:
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Msg: "发送成功",
     })
   case service.ErrCodeSendTooMany:
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Msg: "发送太频繁",
     })
   default:
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Msg: "系统错误",
     })
     return
@@ -390,7 +391,7 @@ func (u *UserHandler) VerifyLoginSMSCode(ctx *gin.Context) {
   }
   var req Req
   if err := ctx.ShouldBind(&req); err != nil {
-    ctx.JSON(http.StatusBadRequest, web.Result{
+    ctx.JSON(http.StatusBadRequest, result.Result{
       Code: 4,
       Msg:  "请输入正确的手机号/验证码",
     })
@@ -398,14 +399,14 @@ func (u *UserHandler) VerifyLoginSMSCode(ctx *gin.Context) {
   }
   valid, err := u.codeSvc.Verify(ctx, biz, req.Code, req.Phone)
   if err != nil {
-    ctx.JSON(http.StatusOK, web.Result{
+    ctx.JSON(http.StatusOK, result.Result{
       Code: 5,
       Msg:  "系统错误",
     })
     return
   }
   if !valid {
-    ctx.JSON(http.StatusBadRequest, web.Result{
+    ctx.JSON(http.StatusBadRequest, result.Result{
       Code: 4,
       Msg:  "请输入正确的手机号/验证码",
     })

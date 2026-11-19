@@ -12,7 +12,7 @@ import (
 )
 
 type Service interface {
-  AuthURL(ctx context.Context) (string, error)
+  AuthURL(ctx context.Context, state string) (string, error)
   VerifyCode(ctx context.Context, code string) (domain.WechatInfo, error)
 }
 
@@ -26,10 +26,10 @@ func NewWechatOauthService(appId string) Service {
   }
 }
 
-func (w *WechatOauthService) AuthURL(ctx context.Context) (string, error) {
-  const urlPattern = "https://open.wechat.com/qrconnect?appid=%s&redirect=%s"
-  redirect := url.PathEscape("https://www.yourweb.com/callback")
-  return fmt.Sprintf(urlPattern, w.appId, redirect), nil
+func (w *WechatOauthService) AuthURL(ctx context.Context, state string) (string, error) {
+  const urlPattern = "https://open.wechat.com/qrconnect?appid=%s&redirect=%s&state=%s"
+  redirect := url.PathEscape("https://www.yourweb.com/oauth2/wechat/callback") // 对应 callback 的 handler
+  return fmt.Sprintf(urlPattern, w.appId, redirect, state), nil
 }
 
 func (w *WechatOauthService) VerifyCode(ctx context.Context, code string) (domain.WechatInfo, error) {
@@ -52,7 +52,10 @@ func (w *WechatOauthService) VerifyCode(ctx context.Context, code string) (domai
     return domain.WechatInfo{}, errors.New("微信错误")
   }
 
-  return domain.WechatInfo{}, nil
+  return domain.WechatInfo{
+    OpenId:  res.OpenId,
+    UnionId: res.UnionId,
+  }, nil
 
 }
 

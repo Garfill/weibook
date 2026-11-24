@@ -1,9 +1,13 @@
-package webjwt
+package jwt
 
 import (
+  "errors"
+  "fmt"
+  "github.com/redis/go-redis/v9"
   "net/http"
   "strings"
   "time"
+  "uuid"
   "weibook/internal/variable"
 
   "github.com/gin-gonic/gin"
@@ -11,13 +15,16 @@ import (
 )
 
 type JwtHandler struct {
+  client redis.Cmdable
 }
 
-func NewJwtHandler() JwtHandler {
-  return JwtHandler{}
+func NewJwtHandler(client redis.Cmdable) Handler {
+  return &JwtHandler{
+    client: client,
+  }
 }
 
-func (h JwtHandler) SetJwtToken(ctx *gin.Context, uid int64) error {
+func (h *JwtHandler) SetJwtToken(ctx *gin.Context, uid int64, ssid string) error {
   userClaim := UserClaim{
     Uid: uid,
     RegisteredClaims: jwt.RegisteredClaims{
@@ -26,6 +33,7 @@ func (h JwtHandler) SetJwtToken(ctx *gin.Context, uid int64) error {
       ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Minute * 60)),
     },
     UserAgent: ctx.Request.UserAgent(),
+    Ssid:      ssid,
   }
 
   token := jwt.NewWithClaims(jwt.SigningMethodHS256, userClaim)
@@ -39,14 +47,15 @@ func (h JwtHandler) SetJwtToken(ctx *gin.Context, uid int64) error {
 }
 
 // 长token实现
-func (h JwtHandler) SetRefreshToken(ctx *gin.Context, uid int64) error {
+func (h *JwtHandler) SetRefreshToken(ctx *gin.Context, uid int64, ssid string) error {
   userClaim := RefreshClaims{
     Uid: uid,
     RegisteredClaims: jwt.RegisteredClaims{
       // refresh_token 过期时间
       //  过期
-      ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour * 24 * 365)),
+      ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour * 24 * 7)),
     },
+    Ssid: ssid,
   }
 
   token := jwt.NewWithClaims(jwt.SigningMethodHS256, userClaim)
@@ -59,7 +68,36 @@ func (h JwtHandler) SetRefreshToken(ctx *gin.Context, uid int64) error {
   return nil
 }
 
-func ExtractToken(c *gin.Context) string {
+// 设置登录id，用来logout标识
+func (h *JwtHandler) SetLoginToken(ctx *gin.Context, uid int64) error {
+  ssid := uuid.New().String()
+  err := h.SetJwtToken(ctx, uid, ssid)
+  if err != nil {
+    return err
+  }
+  err = h.SetRefreshToken(ctx, uid, ssid)
+  return err
+}
+
+func (h *JwtHandler) CheckSession(ctx *gin.Context, ssid string) error {
+  cnt, err := h.client.Exists(ctx, fmt.Sprintf("user:ssid:%v", ssid)).Result()
+  if err != nil {
+    return err
+  }
+  if cnt > 0 {
+    return errors.New("token 无效")
+  }
+  return nil
+}
+
+func (h *JwtHandler) ClearToken(ctx *gin.Context) error {
+  ctx.Header("x-jwt-token", "")
+  ctx.Header("x-refresh-token", "")
+  uc := ctx.MustGet("user").(UserClaim)
+  return h.client.Set(ctx, fmt.Sprintf("user:ssid:%v", uc.Ssid), 1, time.Hour*24*7).Err()
+}
+
+func (h *JwtHandler) ExtractToken(c *gin.Context) string {
   authCode := c.GetHeader("Authorization")
   if authCode == "" {
     // 没token 就是没登录
@@ -73,7 +111,8 @@ func ExtractToken(c *gin.Context) string {
 // jwt 中 用户信息的 声明
 type RefreshClaims struct {
   jwt.RegisteredClaims
-  Uid int64
+  Uid  int64
+  Ssid string
 }
 
 // jwt 中 用户信息的 声明
@@ -81,4 +120,5 @@ type UserClaim struct {
   jwt.RegisteredClaims
   Uid       int64
   UserAgent string
+  Ssid      string
 }

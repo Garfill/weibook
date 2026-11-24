@@ -4,7 +4,7 @@ import (
   "net/http"
   "time"
   "weibook/internal/variable"
-  webjwt "weibook/internal/web"
+  ijwt "weibook/internal/web/jwt"
 
   "github.com/gin-gonic/gin"
   "github.com/golang-jwt/jwt/v5"
@@ -12,9 +12,10 @@ import (
 
 type LoginJWTMiddleWareBuilder struct {
   whitePaths []string
+  hdl        ijwt.Handler
 }
 
-func NewLoginJWTMiddleBuilder() *LoginJWTMiddleWareBuilder {
+func NewLoginJWTMiddleBuilder(hdl ijwt.Handler) *LoginJWTMiddleWareBuilder {
   return &LoginJWTMiddleWareBuilder{
     whitePaths: []string{
       "/user/login",
@@ -25,6 +26,7 @@ func NewLoginJWTMiddleBuilder() *LoginJWTMiddleWareBuilder {
       "/oauth2/wechat/callback",
       "/user/refresh_token",
     },
+    hdl: hdl,
   }
 }
 
@@ -45,8 +47,8 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
     }
     // 使用jwt 校验
     // Bearer xxxxx
-    tokenStr := webjwt.ExtractToken(c)
-    var userClaim webjwt.UserClaim
+    tokenStr := l.hdl.ExtractToken(c)
+    var userClaim ijwt.UserClaim
     token, err := jwt.ParseWithClaims(tokenStr, &userClaim, func(token *jwt.Token) (any, error) {
       return variable.JWTEncryptKey, nil
     })
@@ -66,7 +68,7 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
       return
     }
 
-    // 刷新 jwt 过期时间
+    // V1 刷新 jwt 过期时间
     // 如果是使用长短 token 机制，这里就不用自动刷新，改成由前端使用 refresh_token 刷新
     now := time.Now()
     if userClaim.ExpiresAt.Sub(now) < time.Second*50 {
@@ -81,6 +83,14 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
         c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "token续约失败"})
       }
       c.Header("x-jwt-token", newTokenStr)
+    }
+
+    // V2 校验登出 ssid 是否存在redis
+    err = l.hdl.CheckSession(c, userClaim.Ssid)
+    if err != nil {
+      // redis问题，或者已经退出登录
+      c.AbortWithStatus(http.StatusUnauthorized)
+      return
     }
 
     // 拿到 token 内的信息 claim，通过 context 传递到接口上

@@ -8,7 +8,7 @@ import (
   "weibook/internal/service"
   "weibook/internal/service/oauth2/wechat"
   "weibook/internal/variable"
-  "weibook/internal/web"
+  ijwt "weibook/internal/web/jwt"
 
   "github.com/gin-gonic/gin"
   "github.com/golang-jwt/jwt/v5"
@@ -17,7 +17,7 @@ import (
 type OAuth2WechatHandler struct {
   wechatOAuthService serviceOauthWechat.Service
   userSvc            service.UserService
-  webjwt.JwtHandler
+  ijwt.JwtHandler
 }
 
 func NewOAuth2WechatHandler(svc serviceOauthWechat.Service, userSvc service.UserService) *OAuth2WechatHandler {
@@ -52,7 +52,7 @@ func (h *OAuth2WechatHandler) AuthURL(c *gin.Context) {
     false, // 仅 https 生产环境true
     true)
   c.JSON(http.StatusOK, result.Result{
-    Code: 200,
+    Code: 0,
     Data: url,
   })
 }
@@ -101,7 +101,7 @@ func (h *OAuth2WechatHandler) Callback(ctx *gin.Context) {
     return
   }
 
-  err = h.JwtHandler.SetJwtToken(ctx, user.Id)
+  err = h.JwtHandler.SetLoginToken(ctx, user.Id)
   if err != nil {
     ctx.JSON(http.StatusOK, result.Result{
       Code: 500,
@@ -109,18 +109,17 @@ func (h *OAuth2WechatHandler) Callback(ctx *gin.Context) {
     })
     return
   }
-
-  err = h.JwtHandler.SetRefreshToken(ctx, user.Id)
-  if err != nil {
-    ctx.JSON(http.StatusOK, result.Result{
-      Code: 500,
-      Msg:  "系统错误",
-    })
-    return
-  }
+  //err = h.JwtHandler.SetRefreshToken(ctx, user.Id)
+  //if err != nil {
+  //  ctx.JSON(http.StatusOK, result.Result{
+  //    Code: 500,
+  //    Msg:  "系统错误",
+  //  })
+  //  return
+  //}
 
   ctx.JSON(http.StatusOK, result.Result{
-    Code: 200,
+    Code: 0,
   })
 
 }

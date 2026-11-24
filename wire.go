@@ -7,6 +7,7 @@ import (
   "weibook/internal/repo/cache"
   "weibook/internal/repo/dao"
   "weibook/internal/service"
+  "weibook/internal/web/jwt"
   "weibook/internal/web/user"
   "weibook/internal/web/wechat"
   "weibook/ioc"
@@ -38,6 +39,8 @@ var AppSet = wire.NewSet(
   ioc.InitMiddlewares,
   // gin
   ioc.InitGin,
+
+  jwt.NewJwtHandler,
 )
 
 func InitializeApp() *gin.Engine {

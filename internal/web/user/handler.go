@@ -11,7 +11,7 @@ import (
   "weibook/internal/result"
   "weibook/internal/service"
   "weibook/internal/variable"
-  "weibook/internal/web"
+  ijwt "weibook/internal/web/jwt"
 
   regexp "github.com/dlclark/regexp2"
   "github.com/gin-contrib/sessions"
@@ -25,7 +25,7 @@ type UserHandler struct {
   emailRegexp    *regexp.Regexp
   idRegexp       *regexp.Regexp
   phoneExp       *regexp.Regexp
-  jwtHdl         webjwt.JwtHandler
+  jwtHdl         ijwt.Handler
 }
 
 const biz = "login"
@@ -35,13 +35,12 @@ var (
   ErrBadRegExp     = errors.New("内部正则错误")
 )
 
-func NewUserHandler(userSvc service.UserService, codeSvc service.CodeService) *UserHandler {
+func NewUserHandler(userSvc service.UserService, codeSvc service.CodeService, hdl ijwt.Handler) *UserHandler {
   // 限制 8-50 长度的密码，防止加密算法不支持
   const passwordExp = `^(?=.*[a-z])(?=.*[\d])[~!@#$%^&a-zA-Z\d]{8,50}$`
   const emailExp = `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`
   const idExp = `^[0-9]+$`
   const phoneExp = `^1\d{10}`
-  hdl := webjwt.NewJwtHandler()
   return &UserHandler{
     passwordRegexp: regexp.MustCompile(passwordExp, 0),
     emailRegexp:    regexp.MustCompile(emailExp, 0),
@@ -57,13 +56,14 @@ func (u *UserHandler) RegisterRoutes(server *gin.Engine) {
   group := server.Group("/user")
   group.POST("/register", u.Register)
   group.POST("/login", u.Login)
-  group.POST("/logout", u.Logout)
+  //group.POST("/logout", u.Logout)
   group.POST("/edit", u.Edit)
   group.GET("/profile", u.Profile)
   group.GET("/profileJwt", u.ProfileByJwt)
   group.POST("/sms/login/code", u.SendLoginSMSCode)
   group.POST("/sms/login/verify", u.VerifyLoginSMSCode)
   group.POST("/refresh_token", u.RefreshToken)
+  group.POST("/logout", u.LogoutJWT)
 }
 
 func (u *UserHandler) Register(ctx *gin.Context) {
@@ -159,17 +159,17 @@ func (u *UserHandler) Login(ctx *gin.Context) {
   // JWT 版本
   // 1. 初始化jwt，带数据，不带入敏感数据（密码）
   // token := jwt.New(jwt.SigningMethodHS256)
-  err = u.jwtHdl.SetJwtToken(ctx, user.Id)
+  err = u.jwtHdl.SetLoginToken(ctx, user.Id)
   if err != nil {
     ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "token生成错误"})
     return
   }
 
-  err = u.jwtHdl.SetRefreshToken(ctx, user.Id)
-  if err != nil {
-    ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "token生成错误"})
-    return
-  }
+  //err = u.jwtHdl.SetRefreshToken(ctx, user.Id)
+  //if err != nil {
+  //  ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "token生成错误"})
+  //  return
+  //}
 
   // 登录成功返回用户数据
   ctx.JSON(http.StatusOK, gin.H{
@@ -274,7 +274,7 @@ func (u *UserHandler) ProfileByJwt(ctx *gin.Context) {
     ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "系统错误"})
     return
   }
-  uc, ok := userInfo.(webjwt.UserClaim)
+  uc, ok := userInfo.(ijwt.UserClaim)
   if !ok {
     // 断言失败
     ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "系统错误"})
@@ -333,7 +333,7 @@ func (u *UserHandler) LoginSMS(ctx *gin.Context) {
   }
 
   // 创建新的用户，设置 jwt 登录状态
-  err = u.jwtHdl.SetJwtToken(ctx, user.Id)
+  err = u.jwtHdl.SetLoginToken(ctx, user.Id)
   if err != nil {
     // 日志
     ctx.JSON(http.StatusOK, result.Result{
@@ -343,15 +343,15 @@ func (u *UserHandler) LoginSMS(ctx *gin.Context) {
     return
   }
 
-  err = u.jwtHdl.SetRefreshToken(ctx, user.Id)
-  if err != nil {
-    // 日志
-    ctx.JSON(http.StatusOK, result.Result{
-      Code: 5,
-      Msg:  "系统错误",
-    })
-    return
-  }
+  //err = u.jwtHdl.SetRefreshToken(ctx, user.Id)
+  //if err != nil {
+  //  // 日志
+  //  ctx.JSON(http.StatusOK, result.Result{
+  //    Code: 5,
+  //    Msg:  "系统错误",
+  //  })
+  //  return
+  //}
 
   // 登录成功
   ctx.JSON(http.StatusOK, result.Result{
@@ -439,8 +439,8 @@ func (u *UserHandler) VerifyLoginSMSCode(ctx *gin.Context) {
 }
 
 func (u *UserHandler) RefreshToken(ctx *gin.Context) {
-  refreshToken := webjwt.ExtractToken(ctx)
-  var rc webjwt.RefreshClaims
+  refreshToken := u.jwtHdl.ExtractToken(ctx)
+  var rc ijwt.RefreshClaims
   token, err := jwt.ParseWithClaims(refreshToken, &rc, func(token *jwt.Token) (any, error) {
     return variable.JWTEncryptKey, nil
   })
@@ -449,16 +449,25 @@ func (u *UserHandler) RefreshToken(ctx *gin.Context) {
     return
   }
 
-  err = u.jwtHdl.SetJwtToken(ctx, rc.Uid)
+  err = u.jwtHdl.SetRefreshToken(ctx, rc.Uid, rc.Ssid)
   if err != nil {
     ctx.AbortWithStatus(http.StatusUnauthorized)
     return
   }
   ctx.JSON(http.StatusOK, result.Result{
-    Code: 200,
+    Code: 0,
     Msg:  "refresh success",
   })
 
+}
+
+func (u *UserHandler) LogoutJWT(ctx *gin.Context) {
+  err := u.jwtHdl.ClearToken(ctx)
+  if err != nil {
+    ctx.JSON(http.StatusOK, result.Result{Code: 5, Msg: "系统错误"})
+    return
+  }
+  ctx.JSON(http.StatusOK, result.Result{Msg: "退出登录成功"})
 }
 
 type User struct {

@@ -3,6 +3,7 @@ package ioc
 import (
   "time"
   "weibook/internal/middleware"
+  "weibook/internal/web/jwt"
   "weibook/internal/web/user"
   "weibook/internal/web/wechat"
 
@@ -19,11 +20,11 @@ func InitGin(middles []gin.HandlerFunc, userHdl *user.UserHandler, wechatHdl *we
   return server
 }
 
-func InitMiddlewares(rdb redis.Cmdable) []gin.HandlerFunc {
+func InitMiddlewares(rdb redis.Cmdable, hdl jwt.Handler) []gin.HandlerFunc {
   return []gin.HandlerFunc{
     CORSHandler(),
     middleware.NewRateLimiter(rdb).Build(),
-    middleware.NewLoginJWTMiddleBuilder().Build(),
+    middleware.NewLoginJWTMiddleBuilder(hdl).Build(),
   }
 }
 

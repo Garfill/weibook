@@ -3,12 +3,14 @@ package user
 import (
   "errors"
   "fmt"
+  "github.com/golang-jwt/jwt/v5"
   "net/http"
   "strconv"
   "time"
   "weibook/internal/domain"
   "weibook/internal/result"
   "weibook/internal/service"
+  "weibook/internal/variable"
   "weibook/internal/web"
 
   regexp "github.com/dlclark/regexp2"
@@ -23,7 +25,7 @@ type UserHandler struct {
   emailRegexp    *regexp.Regexp
   idRegexp       *regexp.Regexp
   phoneExp       *regexp.Regexp
-  webjwt.JwtHandler
+  jwtHdl         webjwt.JwtHandler
 }
 
 const biz = "login"
@@ -39,6 +41,7 @@ func NewUserHandler(userSvc service.UserService, codeSvc service.CodeService) *U
   const emailExp = `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`
   const idExp = `^[0-9]+$`
   const phoneExp = `^1\d{10}`
+  hdl := webjwt.NewJwtHandler()
   return &UserHandler{
     passwordRegexp: regexp.MustCompile(passwordExp, 0),
     emailRegexp:    regexp.MustCompile(emailExp, 0),
@@ -46,6 +49,7 @@ func NewUserHandler(userSvc service.UserService, codeSvc service.CodeService) *U
     phoneExp:       regexp.MustCompile(phoneExp, 0),
     svc:            userSvc,
     codeSvc:        codeSvc,
+    jwtHdl:         hdl,
   }
 }
 
@@ -59,6 +63,7 @@ func (u *UserHandler) RegisterRoutes(server *gin.Engine) {
   group.GET("/profileJwt", u.ProfileByJwt)
   group.POST("/sms/login/code", u.SendLoginSMSCode)
   group.POST("/sms/login/verify", u.VerifyLoginSMSCode)
+  group.POST("/refresh_token", u.RefreshToken)
 }
 
 func (u *UserHandler) Register(ctx *gin.Context) {
@@ -154,7 +159,13 @@ func (u *UserHandler) Login(ctx *gin.Context) {
   // JWT 版本
   // 1. 初始化jwt，带数据，不带入敏感数据（密码）
   // token := jwt.New(jwt.SigningMethodHS256)
-  err = u.JwtHandler.SetJwtToken(ctx, user.Id)
+  err = u.jwtHdl.SetJwtToken(ctx, user.Id)
+  if err != nil {
+    ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "token生成错误"})
+    return
+  }
+
+  err = u.jwtHdl.SetRefreshToken(ctx, user.Id)
   if err != nil {
     ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "token生成错误"})
     return
@@ -179,7 +190,7 @@ func (u *UserHandler) Logout(ctx *gin.Context) {
   sess.Save()
 
   // 可以删除host的 cookie
-  //ctx.SetCookie("wei_session", "", -1, "/", "localhost", false, false)
+  ctx.SetCookie("wei_session", "", -1, "/", "localhost", false, false)
   ctx.JSON(http.StatusOK, gin.H{
     "msg": "退出成功",
   })
@@ -322,8 +333,19 @@ func (u *UserHandler) LoginSMS(ctx *gin.Context) {
   }
 
   // 创建新的用户，设置 jwt 登录状态
-  err = u.JwtHandler.SetJwtToken(ctx, user.Id)
+  err = u.jwtHdl.SetJwtToken(ctx, user.Id)
   if err != nil {
+    // 日志
+    ctx.JSON(http.StatusOK, result.Result{
+      Code: 5,
+      Msg:  "系统错误",
+    })
+    return
+  }
+
+  err = u.jwtHdl.SetRefreshToken(ctx, user.Id)
+  if err != nil {
+    // 日志
     ctx.JSON(http.StatusOK, result.Result{
       Code: 5,
       Msg:  "系统错误",
@@ -414,6 +436,29 @@ func (u *UserHandler) VerifyLoginSMSCode(ctx *gin.Context) {
   }
   // 验证码登录
   fmt.Println("sms login=====", req.Phone)
+}
+
+func (u *UserHandler) RefreshToken(ctx *gin.Context) {
+  refreshToken := webjwt.ExtractToken(ctx)
+  var rc webjwt.RefreshClaims
+  token, err := jwt.ParseWithClaims(refreshToken, &rc, func(token *jwt.Token) (any, error) {
+    return variable.JWTEncryptKey, nil
+  })
+  if err != nil || !token.Valid {
+    ctx.AbortWithStatus(http.StatusUnauthorized)
+    return
+  }
+
+  err = u.jwtHdl.SetJwtToken(ctx, rc.Uid)
+  if err != nil {
+    ctx.AbortWithStatus(http.StatusUnauthorized)
+    return
+  }
+  ctx.JSON(http.StatusOK, result.Result{
+    Code: 200,
+    Msg:  "refresh success",
+  })
+
 }
 
 type User struct {

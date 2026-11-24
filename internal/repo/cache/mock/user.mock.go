@@ -12,62 +12,10 @@ package cachemocks
 import (
 	context "context"
 	reflect "reflect"
-	time "time"
 	domain "weibook/internal/domain"
 
 	gomock "go.uber.org/mock/gomock"
 )
-
-// MockMiddleCache is a mock of MiddleCache interface.
-type MockMiddleCache struct {
-	ctrl     *gomock.Controller
-	recorder *MockMiddleCacheMockRecorder
-	isgomock struct{}
-}
-
-// MockMiddleCacheMockRecorder is the mock recorder for MockMiddleCache.
-type MockMiddleCacheMockRecorder struct {
-	mock *MockMiddleCache
-}
-
-// NewMockMiddleCache creates a new mock instance.
-func NewMockMiddleCache(ctrl *gomock.Controller) *MockMiddleCache {
-	mock := &MockMiddleCache{ctrl: ctrl}
-	mock.recorder = &MockMiddleCacheMockRecorder{mock}
-	return mock
-}
-
-// EXPECT returns an object that allows the caller to indicate expected use.
-func (m *MockMiddleCache) EXPECT() *MockMiddleCacheMockRecorder {
-	return m.recorder
-}
-
-// Get mocks base method.
-func (m *MockMiddleCache) Get(ctx context.Context, key string) (any, error) {
-	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "Get", ctx, key)
-	ret0, _ := ret[0].(any)
-	ret1, _ := ret[1].(error)
-	return ret0, ret1
-}
-
-// Get indicates an expected call of Get.
-func (mr *MockMiddleCacheMockRecorder) Get(ctx, key any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Get", reflect.TypeOf((*MockMiddleCache)(nil).Get), ctx, key)
-}
-
-// Set mocks base method.
-func (m *MockMiddleCache) Set(ctx context.Context, key string, val any, expiration time.Duration) {
-	m.ctrl.T.Helper()
-	m.ctrl.Call(m, "Set", ctx, key, val, expiration)
-}
-
-// Set indicates an expected call of Set.
-func (mr *MockMiddleCacheMockRecorder) Set(ctx, key, val, expiration any) *gomock.Call {
-	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Set", reflect.TypeOf((*MockMiddleCache)(nil).Set), ctx, key, val, expiration)
-}
 
 // MockUserCache is a mock of UserCache interface.
 type MockUserCache struct {

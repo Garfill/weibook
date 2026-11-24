@@ -33,7 +33,7 @@ func CORSHandler() gin.HandlerFunc {
     //AllowMethods:     []string{"POST", "GET"},
     // x-jwt-token 是前端请求携带的token字段
     AllowHeaders:     []string{"Content-Type", "x-jwt-token"},
-    ExposeHeaders:    []string{"x-jwt-token"},
+    ExposeHeaders:    []string{"x-jwt-token", "x-refresh-token", "x-access-token"},
     AllowCredentials: true,
     //AllowOriginFunc: func(origin string) bool {
     //  return origin == "http://localhost:3000"

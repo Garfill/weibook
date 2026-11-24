@@ -110,6 +110,15 @@ func (h *OAuth2WechatHandler) Callback(ctx *gin.Context) {
     return
   }
 
+  err = h.JwtHandler.SetRefreshToken(ctx, user.Id)
+  if err != nil {
+    ctx.JSON(http.StatusOK, result.Result{
+      Code: 500,
+      Msg:  "系统错误",
+    })
+    return
+  }
+
   ctx.JSON(http.StatusOK, result.Result{
     Code: 200,
   })

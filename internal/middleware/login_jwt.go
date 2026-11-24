@@ -2,7 +2,6 @@ package middleware
 
 import (
   "net/http"
-  "strings"
   "time"
   "weibook/internal/variable"
   webjwt "weibook/internal/web"
@@ -24,6 +23,7 @@ func NewLoginJWTMiddleBuilder() *LoginJWTMiddleWareBuilder {
       "/user/sms/login/verify",
       "/oauth2/wechat/authurl",
       "/oauth2/wechat/callback",
+      "/user/refresh_token",
     },
   }
 }
@@ -45,14 +45,7 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
     }
     // 使用jwt 校验
     // Bearer xxxxx
-    authCode := c.GetHeader("Authorization")
-    if authCode == "" {
-      // 没token 就是没登录
-      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效"})
-      return
-    }
-    segs := strings.Split(authCode, " ")
-    tokenStr := segs[1]
+    tokenStr := webjwt.ExtractToken(c)
     var userClaim webjwt.UserClaim
     token, err := jwt.ParseWithClaims(tokenStr, &userClaim, func(token *jwt.Token) (any, error) {
       return variable.JWTEncryptKey, nil
@@ -74,6 +67,7 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
     }
 
     // 刷新 jwt 过期时间
+    // 如果是使用长短 token 机制，这里就不用自动刷新，改成由前端使用 refresh_token 刷新
     now := time.Now()
     if userClaim.ExpiresAt.Sub(now) < time.Second*50 {
       // 每 10s 刷新

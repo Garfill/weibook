@@ -1,0 +1,7 @@
+# 都在 k8s 内使用内部端口
+
+db:
+  mysql:
+    dsn: "root:12345678@tcp(weibook-mysql:3306)/weibook?charset=utf8mb4&parseTime=True&loc=Local"
+  redis:
+    addr: "weibook-redis:6379"

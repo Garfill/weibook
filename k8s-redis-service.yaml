@@ -7,8 +7,11 @@ spec:
     app: weibook-redis
   ports:
     - protocol: TCP
+      # k8s 内部访问接口
       port: 6379
+      # pod暴露端口
       targetPort: 6379
+      # 外部访问端口
       nodePort: 30079
   type: NodePort
   

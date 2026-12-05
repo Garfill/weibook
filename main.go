@@ -1,14 +1,18 @@
 package main
 
 import (
-  "weibook/internal/config"
-
+  "bytes"
   "github.com/gin-contrib/sessions"
   sessionRedis "github.com/gin-contrib/sessions/redis"
   "github.com/gin-gonic/gin"
+  "github.com/spf13/pflag"
+  "github.com/spf13/viper"
+  "weibook/config"
 )
 
 func main() {
+  initViper()
+
   //初始化gin
   server := InitializeApp()
   // session
@@ -48,4 +52,36 @@ func initSession(server *gin.Engine) {
   // 自定义中间件
   //server.Use(middleware.NewLoginMiddleBuilder().Build())
   //server.Use(middleware.NewLoginJWTMiddleBuilder().Build())
+}
+
+func initViper() {
+  viper.SetConfigName("dev")      // 文件名
+  viper.SetConfigType("yaml")     // 后缀
+  viper.AddConfigPath("./config") // 路径
+  // 读取配置到 viper 里面
+  err := viper.ReadInConfig()
+  if err != nil {
+    panic(err)
+  }
+}
+
+// 开发过程读取自定义内存配置
+func initViperReader() {
+  viper.SetConfigType("yaml")
+  cfg := `你的配置内容字符`
+  err := viper.ReadConfig(bytes.NewReader([]byte(cfg)))
+  if err != nil {
+    panic(err)
+  }
+}
+
+// 通过命令行 --config=config/dev.yaml 指定配置文件
+func initViperFile() {
+  cfile := pflag.String("config", "config/config.yaml", "ConfigFilePath")
+  pflag.Parse()
+  viper.SetConfigFile(*cfile)
+  err := viper.ReadInConfig()
+  if err != nil {
+    panic(err)
+  }
 }

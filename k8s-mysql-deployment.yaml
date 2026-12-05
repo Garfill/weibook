@@ -20,6 +20,7 @@ spec:
           image: mysql:8.4.5
           imagePullPolicy: IfNotPresent
           volumeMounts:
+#           mountPath 对应mysql内部数据存储位置
             - mountPath: /var/lib/mysql
 #              指定mysql容器要使用pod里面哪一个volumn
               name: mysql-storage

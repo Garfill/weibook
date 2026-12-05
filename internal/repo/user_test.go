@@ -113,7 +113,7 @@ func TestCacheUserRepo_FindById(t *testing.T) {
       assert.Equal(t, err, tt.wantErr)
       assert.Equal(t, user, tt.wantUser)
 
-      // 使用 goroutine
+      // 使用 goroutine 缓存数据
       time.Sleep(time.Second)
     })
   }

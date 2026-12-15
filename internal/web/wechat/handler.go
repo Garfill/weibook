@@ -75,7 +75,7 @@ func (h *OAuth2WechatHandler) Callback(ctx *gin.Context) {
   }
 
   if claim.State != state {
-    // 生成 authurl 的 state和回调用的state不一样，也就是crsf攻击
+    // 生成 authurl 的 state和回调用的state不一样，也就是csrf攻击
     ctx.JSON(http.StatusOK, result.Result{
       Code: 500,
       Msg:  "系统错误",

@@ -143,7 +143,7 @@ func TestUserHandler_Register(t *testing.T) {
 
       ctrl := gomock.NewController(t)
       defer ctrl.Finish()
-      handler := NewUserHandler(tc.mock(ctrl), nil)
+      handler := NewUserHandler(tc.mock(ctrl), nil, nil)
       server := gin.Default()
       handler.RegisterRoutes(server)
       server.ServeHTTP(resp, req) // 调用server处理请求入口
@@ -156,7 +156,7 @@ func TestUserHandler_Register(t *testing.T) {
         }
         var result Res
         //json.Unmarshal(resp.Body.Bytes(), &result) // 这种写法会读取两次 resp.body
-        json.NewDecoder(resp.Body).Decode(&result) // 这种会直接使用body，不用多次读取
+        json.NewDecoder(resp.Body).Decode(&result) // 这种会直接使用body，不用多次读取复制
         assert.Equal(t, tc.errorMsg, result.Error)
       }
 

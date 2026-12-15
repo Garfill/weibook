@@ -8,7 +8,7 @@ import (
 func InitWechatOAuth2() serviceOauthWechat.Service {
   appId, ok := os.LookupEnv("WECHAT_APP_ID")
   if !ok {
-    panic("读取失败")
+    //panic("读取失败")
   }
   return serviceOauthWechat.NewWechatOauthService(appId)
 }

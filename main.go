@@ -7,11 +7,13 @@ import (
   "github.com/gin-gonic/gin"
   "github.com/spf13/pflag"
   "github.com/spf13/viper"
+  "go.uber.org/zap"
   "weibook/config"
 )
 
 func main() {
   initViper()
+  initLogger()
 
   //初始化gin
   server := InitializeApp()
@@ -84,4 +86,14 @@ func initViperFile() {
   if err != nil {
     panic(err)
   }
+}
+
+func initLogger() {
+  logger, err := zap.NewDevelopment()
+  if err != nil {
+    panic(err)
+  }
+  // 方便在全局代码使用 zap.xxx
+  zap.ReplaceGlobals(logger)
+  zap.L().Warn("============ logger init =============")
 }

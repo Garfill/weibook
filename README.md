@@ -68,3 +68,4 @@ kubectl apply -f k8s-ingress-nginx.yaml
 - 单元测试 gomock / mockgen
 - 生产环境使用 k8s 编排
 - 配置读取 viper
+- 日志 zap

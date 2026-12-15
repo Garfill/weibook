@@ -80,20 +80,25 @@ func (h *JwtHandler) SetLoginToken(ctx *gin.Context, uid int64) error {
 }
 
 func (h *JwtHandler) CheckSession(ctx *gin.Context, ssid string) error {
-  cnt, err := h.client.Exists(ctx, fmt.Sprintf("user:ssid:%v", ssid)).Result()
-  if err != nil {
+  val, err := h.client.Exists(ctx, fmt.Sprintf("user:ssid:%v", ssid)).Result()
+  switch err {
+  case redis.Nil:
+    return nil
+  case nil:
+    if val == 1 {
+      return nil
+    }
+    return errors.New("session无效")
+  default:
     return err
   }
-  if cnt > 0 {
-    return errors.New("token 无效")
-  }
-  return nil
 }
 
 func (h *JwtHandler) ClearToken(ctx *gin.Context) error {
   ctx.Header("x-jwt-token", "")
   ctx.Header("x-refresh-token", "")
   uc := ctx.MustGet("user").(UserClaim)
+  // 当前用户设置session为登出状态
   return h.client.Set(ctx, fmt.Sprintf("user:ssid:%v", uc.Ssid), 1, time.Hour*24*7).Err()
 }
 
@@ -101,7 +106,7 @@ func (h *JwtHandler) ExtractToken(c *gin.Context) string {
   authCode := c.GetHeader("Authorization")
   if authCode == "" {
     // 没token 就是没登录
-    c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效"})
+    c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "token为空"})
     return ""
   }
   segs := strings.Split(authCode, " ")

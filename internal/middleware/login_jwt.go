@@ -53,18 +53,18 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
       return variable.JWTEncryptKey, nil
     })
     if err != nil {
-      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效"})
+      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "内部系统错误"})
       return
     }
     if userClaim.UserAgent != c.Request.UserAgent() {
       // UA 变化，可能token泄漏
       // 日志记录
-      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效"})
+      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "ua变化"})
       return
     }
-    // valid 会校验过期时间
+    // valid 会校验过期时间token为空
     if token == nil || !token.Valid || userClaim.Uid == 0 {
-      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效"})
+      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "token过期"})
       return
     }
 

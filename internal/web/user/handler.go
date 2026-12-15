@@ -107,6 +107,7 @@ func (u *UserHandler) Register(ctx *gin.Context) {
     Name:     req.Name,
     Password: req.Password,
     Email:    req.Email,
+    Birthday: time.Now(),
   })
 
   // 返回的特定错误

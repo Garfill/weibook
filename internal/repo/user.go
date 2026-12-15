@@ -124,7 +124,10 @@ func (repo *CacheUserRepo) domainToEntity(u domain.User) dao.User {
       Valid:  u.Phone != "",
     },
     Password: u.Password,
-    Birthday: u.Birthday.UnixMilli(),
+    Birthday: sql.NullString{
+      String: u.Birthday.Format(time.DateOnly),
+      Valid:  !u.Birthday.IsZero(),
+    },
     WechatOpenId: sql.NullString{
       String: u.WechatInfo.OpenId,
       Valid:  u.WechatInfo.OpenId != "",
@@ -143,6 +146,15 @@ func (repo *CacheUserRepo) entityToDomain(ud dao.User) domain.User {
     Email:    ud.Email.String,
     Phone:    ud.Phone.String,
     Password: ud.Password,
-    Birthday: time.UnixMilli(ud.Birthday).In(time.Local),
+    // 将yyyy-mm-dd格式的生日字符串转换为time.Time类型
+    Birthday: func() time.Time {
+      if ud.Birthday.Valid {
+        t, err := time.Parse(time.DateOnly, ud.Birthday.String)
+        if err == nil {
+          return t
+        }
+      }
+      return time.Time{}
+    }(),
   }
 }

@@ -19,3 +19,12 @@ services:
       - ALLOW_EMPTY_PASSWORD=yes
     ports:
       - '6379:6379'
+
+#  远程配置中心
+#  etcd:
+#    image: "quay.io/coreos/etcd:v3.5.13"
+#    container_name: etcd
+#    environment:
+#      - ETCD_ROOT_PASSWORD=123456
+#    ports:
+#      - 12379:2379

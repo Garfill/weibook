@@ -4,6 +4,7 @@ import (
   "context"
   "database/sql"
   "errors"
+  "time"
   "weibook/internal/domain"
 
   "github.com/go-sql-driver/mysql"
@@ -87,7 +88,10 @@ func (dao *GORMUserDAO) Update(ctx context.Context, user domain.User) (User, err
   if err != nil {
     return User{}, err
   }
-  u.Birthday = user.Birthday.UnixMilli()
+  u.Birthday = sql.NullString{
+    Valid:  !user.Birthday.IsZero(),
+    String: user.Birthday.Format(time.DateOnly),
+  }
   dao.db.Save(&u)
   return u, nil
 }
@@ -100,7 +104,7 @@ type User struct {
   Password string         `gorm:"size:100;not null"`
   Email    sql.NullString `gorm:"index:,unique;size:100"` // 唯一索引可以有多个空值，但不能有多个空的字符""
   Phone    sql.NullString `gorm:"index:,unique;size:20"`
-  Birthday int64
+  Birthday sql.NullString
 
   // wechat
   WechatUnionId sql.NullString `gorm:"unique"`

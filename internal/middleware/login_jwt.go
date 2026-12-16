@@ -37,8 +37,8 @@ func (l *LoginJWTMiddleWareBuilder) IgnorePath(p string) *LoginJWTMiddleWareBuil
 }
 
 func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
-  return func(c *gin.Context) {
-    reqPath := c.Request.URL.Path
+  return func(ctx *gin.Context) {
+    reqPath := ctx.Request.URL.Path
     for _, p := range l.whitePaths {
       if reqPath == p {
         println("reqPath === ", reqPath)
@@ -47,24 +47,24 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
     }
     // 使用jwt 校验
     // Bearer xxxxx
-    tokenStr := l.hdl.ExtractToken(c)
+    tokenStr := l.hdl.ExtractToken(ctx)
     var userClaim ijwt.UserClaim
     token, err := jwt.ParseWithClaims(tokenStr, &userClaim, func(token *jwt.Token) (any, error) {
       return variable.JWTEncryptKey, nil
     })
     if err != nil {
-      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "内部系统错误"})
+      ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "内部系统错误"})
       return
     }
-    if userClaim.UserAgent != c.Request.UserAgent() {
+    if userClaim.UserAgent != ctx.Request.UserAgent() {
       // UA 变化，可能token泄漏
       // 日志记录
-      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "ua变化"})
+      ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "ua变化"})
       return
     }
     // valid 会校验过期时间token为空
     if token == nil || !token.Valid || userClaim.Uid == 0 {
-      c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "token过期"})
+      ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "token过期"})
       return
     }
 
@@ -80,20 +80,20 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
       newTokenStr, err := newToken.SignedString(variable.JWTEncryptKey)
       if err != nil {
         // 不return，日志记录失败
-        c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "token续约失败"})
+        ctx.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "token续约失败"})
       }
-      c.Header("x-jwt-token", newTokenStr)
+      ctx.Header("x-jwt-token", newTokenStr)
     }
 
     // V2 校验登出 ssid 是否存在redis
-    err = l.hdl.CheckSession(c, userClaim.Ssid)
+    err = l.hdl.CheckSession(ctx, userClaim.Ssid)
     if err != nil {
       // redis问题，或者已经退出登录
-      c.AbortWithStatus(http.StatusUnauthorized)
+      ctx.AbortWithStatus(http.StatusUnauthorized)
       return
     }
 
     // 拿到 token 内的信息 claim，通过 context 传递到接口上
-    c.Set("userInfo", userClaim)
+    ctx.Set("userInfo", userClaim)
   }
 }

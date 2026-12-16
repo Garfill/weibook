@@ -3,6 +3,7 @@ package ioc
 import (
   "time"
   "weibook/internal/middleware"
+  "weibook/internal/web/article"
   "weibook/internal/web/jwt"
   "weibook/internal/web/user"
   "weibook/internal/web/wechat"
@@ -12,11 +13,17 @@ import (
   "github.com/redis/go-redis/v9"
 )
 
-func InitGin(middles []gin.HandlerFunc, userHdl *user.UserHandler, wechatHdl *wechat.OAuth2WechatHandler) *gin.Engine {
+func InitGin(
+  middles []gin.HandlerFunc,
+  userHdl *user.UserHandler,
+  wechatHdl *wechat.OAuth2WechatHandler,
+  artHdl *article.ArticleHandler,
+) *gin.Engine {
   server := gin.Default()
   server.Use(middles...)
   userHdl.RegisterRoutes(server)
   wechatHdl.RegisterRoutes(server)
+  artHdl.RegisterRoutes(server)
   return server
 }
 

@@ -7,6 +7,7 @@ import (
   "weibook/internal/repo/cache"
   "weibook/internal/repo/dao"
   "weibook/internal/service"
+  "weibook/internal/web/article"
   "weibook/internal/web/jwt"
   "weibook/internal/web/user"
   "weibook/internal/web/wechat"
@@ -24,17 +25,21 @@ var AppSet = wire.NewSet(
   dao.NewUserDAO,
   cache.NewUserCache,
   cache.NewCodeCache,
+  dao.NewArticleDAO,
   // repo
   repo.NewUserRepo,
   repo.NewCodeRepo,
+  repo.NewArticleRepo,
   // service
   service.NewUserService,
   service.NewCodeService,
   ioc.InitSmsService,
   ioc.InitWechatOAuth2,
+  service.NewArticleSvc,
   // handler
   user.NewUserHandler,
   wechat.NewOAuth2WechatHandler,
+  article.NewArticleHandler,
   // middleware
   ioc.InitMiddlewares,
   // gin

@@ -10,7 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/goforj/wire"
 	"weibook/internal/repo"
-	"weibook/internal/repo/cache"
+  article2 "weibook/internal/repo/article"
+  "weibook/internal/repo/cache"
 	"weibook/internal/repo/dao"
 	"weibook/internal/service"
 	"weibook/internal/web/article"
@@ -39,7 +40,7 @@ func InitializeApp() *gin.Engine {
 	serviceOauthWechatService := ioc.InitWechatOAuth2()
 	oAuth2WechatHandler := wechat.NewOAuth2WechatHandler(serviceOauthWechatService, userService)
 	articleDAO := dao.NewArticleDAO(db)
-	articleRepo := repo.NewArticleRepo(articleDAO)
+	articleRepo := article2.NewArticleRepo(articleDAO)
 	articleSvc := service.NewArticleSvc(articleRepo)
 	articleHandler := article.NewArticleHandler(articleSvc)
 	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler)
@@ -48,4 +49,4 @@ func InitializeApp() *gin.Engine {
 
 // wire.go:
 
-var AppSet = wire.NewSet(ioc.InitDB, ioc.InitRedis, dao.NewUserDAO, cache.NewUserCache, cache.NewCodeCache, dao.NewArticleDAO, repo.NewUserRepo, repo.NewCodeRepo, repo.NewArticleRepo, service.NewUserService, service.NewCodeService, ioc.InitSmsService, ioc.InitWechatOAuth2, service.NewArticleSvc, user.NewUserHandler, wechat.NewOAuth2WechatHandler, article.NewArticleHandler, ioc.InitMiddlewares, ioc.InitGin, jwt.NewJwtHandler)
+var AppSet = wire.NewSet(ioc.InitDB, ioc.InitRedis, dao.NewUserDAO, cache.NewUserCache, cache.NewCodeCache, dao.NewArticleDAO, repo.NewUserRepo, repo.NewCodeRepo, article2.NewArticleRepo, service.NewUserService, service.NewCodeService, ioc.InitSmsService, ioc.InitWechatOAuth2, service.NewArticleSvc, user.NewUserHandler, wechat.NewOAuth2WechatHandler, article.NewArticleHandler, ioc.InitMiddlewares, ioc.InitGin, jwt.NewJwtHandler)

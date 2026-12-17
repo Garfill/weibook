@@ -4,6 +4,7 @@ package main
 
 import (
   "weibook/internal/repo"
+  article2 "weibook/internal/repo/article"
   "weibook/internal/repo/cache"
   "weibook/internal/repo/dao"
   "weibook/internal/service"
@@ -29,7 +30,7 @@ var AppSet = wire.NewSet(
   // repo
   repo.NewUserRepo,
   repo.NewCodeRepo,
-  repo.NewArticleRepo,
+  article2.NewArticleRepo,
   // service
   service.NewUserService,
   service.NewCodeService,

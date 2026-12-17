@@ -1,4 +1,4 @@
-package repo
+package article
 
 import (
   "context"

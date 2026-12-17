@@ -7,7 +7,7 @@
 package startup
 
 import (
-	"weibook/internal/repo"
+	article2 "weibook/internal/repo/article"
 	"weibook/internal/repo/dao"
 	"weibook/internal/service"
 	"weibook/internal/web/article"
@@ -16,7 +16,7 @@ import (
 // Injectors from wire.go:
 
 func InitArticleHandler(dao2 dao.ArticleDAO) *article.ArticleHandler {
-	articleRepo := repo.NewArticleRepo(dao2)
+	articleRepo := article2.NewArticleRepo(dao2)
 	articleSvc := service.NewArticleSvc(articleRepo)
 	articleHandler := article.NewArticleHandler(articleSvc)
 	return articleHandler

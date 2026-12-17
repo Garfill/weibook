@@ -4,7 +4,7 @@ package startup
 
 import (
   "github.com/goforj/wire"
-  "weibook/internal/repo"
+  article2 "weibook/internal/repo/article"
   "weibook/internal/repo/dao"
   "weibook/internal/service"
   "weibook/internal/web/article"
@@ -12,7 +12,7 @@ import (
 
 func InitArticleHandler(dao dao.ArticleDAO) *article.ArticleHandler {
   wire.Build(
-    repo.NewArticleRepo,
+    article2.NewArticleRepo,
     service.NewArticleSvc,
     article.NewArticleHandler,
   )

@@ -47,14 +47,14 @@ func (h *ArticleHandler) Edit(ctx *gin.Context) {
   })
 
   if err != nil {
-    ctx.JSON(http.StatusOK, result.Result{
+    ctx.JSON(http.StatusOK, result.Result[any]{
       Code: 5,
       Msg:  "系统错误",
     })
     // 日志
   }
 
-  ctx.JSON(http.StatusOK, result.Result{
+  ctx.JSON(http.StatusOK, result.Result[int64]{
     Data: id,
   })
 }

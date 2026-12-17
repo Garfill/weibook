@@ -4,7 +4,6 @@ import (
   "errors"
   "fmt"
   "github.com/redis/go-redis/v9"
-  "net/http"
   "strings"
   "time"
   "uuid"
@@ -106,7 +105,6 @@ func (h *JwtHandler) ExtractToken(c *gin.Context) string {
   authCode := c.GetHeader("Authorization")
   if authCode == "" {
     // 没token 就是没登录
-    c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "token为空"})
     return ""
   }
   segs := strings.Split(authCode, " ")

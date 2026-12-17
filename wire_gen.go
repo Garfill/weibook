@@ -13,6 +13,7 @@ import (
 	"weibook/internal/repo/cache"
 	"weibook/internal/repo/dao"
 	"weibook/internal/service"
+	"weibook/internal/web/article"
 	"weibook/internal/web/jwt"
 	"weibook/internal/web/user"
 	"weibook/internal/web/wechat"
@@ -37,10 +38,14 @@ func InitializeApp() *gin.Engine {
 	userHandler := user.NewUserHandler(userService, codeService, handler)
 	serviceOauthWechatService := ioc.InitWechatOAuth2()
 	oAuth2WechatHandler := wechat.NewOAuth2WechatHandler(serviceOauthWechatService, userService)
-	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler)
+	articleDAO := dao.NewArticleDAO(db)
+	articleRepo := repo.NewArticleRepo(articleDAO)
+	articleSvc := service.NewArticleSvc(articleRepo)
+	articleHandler := article.NewArticleHandler(articleSvc)
+	engine := ioc.InitGin(v, userHandler, oAuth2WechatHandler, articleHandler)
 	return engine
 }
 
 // wire.go:
 
-var AppSet = wire.NewSet(ioc.InitDB, ioc.InitRedis, dao.NewUserDAO, cache.NewUserCache, cache.NewCodeCache, repo.NewUserRepo, repo.NewCodeRepo, service.NewUserService, service.NewCodeService, ioc.InitSmsService, ioc.InitWechatOAuth2, user.NewUserHandler, wechat.NewOAuth2WechatHandler, ioc.InitMiddlewares, ioc.InitGin, jwt.NewJwtHandler)
+var AppSet = wire.NewSet(ioc.InitDB, ioc.InitRedis, dao.NewUserDAO, cache.NewUserCache, cache.NewCodeCache, dao.NewArticleDAO, repo.NewUserRepo, repo.NewCodeRepo, repo.NewArticleRepo, service.NewUserService, service.NewCodeService, ioc.InitSmsService, ioc.InitWechatOAuth2, service.NewArticleSvc, user.NewUserHandler, wechat.NewOAuth2WechatHandler, article.NewArticleHandler, ioc.InitMiddlewares, ioc.InitGin, jwt.NewJwtHandler)

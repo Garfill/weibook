@@ -2,12 +2,16 @@ package dao
 
 import (
   "context"
+  "errors"
   "gorm.io/gorm"
   "gorm.io/plugin/soft_delete"
 )
 
-type AritcleDAO interface {
-  Insert(ctx context.Context, u Article) (int64, error)
+type ArticleDAO interface {
+  Insert(ctx context.Context, a Article) (int64, error)
+  Update(ctx context.Context, article Article) (int64, error)
+  UpdateV1(ctx context.Context, article Article) (int64, error)
+  FindById(ctx context.Context, id int64) (Article, error)
 }
 
 type ArticleGORMDAO struct {
@@ -19,7 +23,55 @@ func (a *ArticleGORMDAO) Insert(ctx context.Context, art Article) (int64, error)
   return art.Id, err
 }
 
-func NewArticleDAO(db *gorm.DB) AritcleDAO {
+func (a *ArticleGORMDAO) FindById(ctx context.Context, id int64) (Article, error) {
+  var art Article
+  err := a.db.WithContext(ctx).Where("id=?", id).First(&art).Error
+  return art, err
+}
+
+func (a *ArticleGORMDAO) FindByIdAndAuId(ctx context.Context, id int64, auId int64) (Article, error) {
+  var art Article
+  err := a.db.WithContext(ctx).Where("id=? AND author_id=?", id, auId).First(&art).Error
+  return art, err
+}
+
+func (a *ArticleGORMDAO) Update(ctx context.Context, art Article) (int64, error) {
+  article, err := a.FindByIdAndAuId(ctx, art.Id, art.AuthorId)
+  // 找不到行会报错
+  if err != nil {
+    return 0, err
+  }
+  article.Title = art.Title
+  article.Content = art.Content
+  a.db.WithContext(ctx).Save(article)
+
+  // 直接使用update方法会依赖gorm的忽略零值特性，也就是传入的struct内零值不更新，同时根据主键更新
+  // a.db.Update(art)
+
+  return article.Id, nil
+}
+
+// 直接update
+func (a *ArticleGORMDAO) UpdateV1(ctx context.Context, art Article) (int64, error) {
+  res := a.db.WithContext(ctx).
+    Model(&art).
+    Where("id=? AND author_id=?", art.Id, art.AuthorId).
+    Updates(map[string]interface{}{
+      "content": art.Content,
+      "title":   art.Title,
+    })
+
+  if res.Error != nil {
+    return 0, res.Error
+  }
+  // 执行结束，没更新到任何行数据，不报错
+  if res.RowsAffected == 0 {
+    return 0, errors.New("ID 不对或者创作者不对")
+  }
+  return art.Id, nil
+}
+
+func NewArticleDAO(db *gorm.DB) ArticleDAO {
   return &ArticleGORMDAO{
     db: db,
   }

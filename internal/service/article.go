@@ -15,6 +15,10 @@ type ArticleService struct {
 }
 
 func (a *ArticleService) Save(ctx context.Context, art domain.Article) (int64, error) {
+  if art.Id > 0 {
+    id, err := a.repo.Update(ctx, art)
+    return id, err
+  }
   return a.repo.Insert(ctx, art)
 }
 

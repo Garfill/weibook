@@ -6,12 +6,22 @@ import (
   "weibook/internal/repo/dao"
 )
 
-type ArticleRepo interface {
-  Insert(ctx context.Context, art domain.Article) (int64, error)
+type CacheArticleRepo struct {
+  dao dao.ArticleDAO
 }
 
-type CacheArticleRepo struct {
-  dao dao.AritcleDAO
+type ArticleRepo interface {
+  Insert(ctx context.Context, art domain.Article) (int64, error)
+  Update(ctx context.Context, art domain.Article) (int64, error)
+}
+
+func (c *CacheArticleRepo) Update(ctx context.Context, art domain.Article) (int64, error) {
+  return c.dao.UpdateV1(ctx, dao.Article{
+    Id:       art.Id,
+    Title:    art.Title,
+    Content:  art.Content,
+    AuthorId: art.Author.Id,
+  })
 }
 
 func (c *CacheArticleRepo) Insert(ctx context.Context, art domain.Article) (int64, error) {
@@ -46,7 +56,7 @@ func (c *CacheArticleRepo) toDomain(art dao.Article) domain.Article {
 
 }
 
-func NewArticleRepo(dao dao.AritcleDAO) ArticleRepo {
+func NewArticleRepo(dao dao.ArticleDAO) ArticleRepo {
   return &CacheArticleRepo{
     dao: dao,
   }

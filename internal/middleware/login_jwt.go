@@ -48,6 +48,10 @@ func (l *LoginJWTMiddleWareBuilder) Build() gin.HandlerFunc {
     // 使用jwt 校验
     // Bearer xxxxx
     tokenStr := l.hdl.ExtractToken(ctx)
+    if tokenStr == "" {
+      ctx.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "登录失效", "msg": "token为空"})
+      return
+    }
     var userClaim ijwt.UserClaim
     token, err := jwt.ParseWithClaims(tokenStr, &userClaim, func(token *jwt.Token) (any, error) {
       return variable.JWTEncryptKey, nil

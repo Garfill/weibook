@@ -6,13 +6,19 @@ import (
   "weibook/internal/repo/dao"
 )
 
-type CacheArticleRepo struct {
-  dao dao.ArticleDAO
-}
-
 type ArticleRepo interface {
   Insert(ctx context.Context, art domain.Article) (int64, error)
   Update(ctx context.Context, art domain.Article) (int64, error)
+  // 存储并且同步数据
+  Sync(ctx context.Context, art domain.Article) (int64, error)
+}
+
+type CacheArticleRepo struct {
+  dao dao.ArticleDAO
+
+  // 操作两个dao的实现
+  readerDao dao.ReaderArtDAO
+  authorDao dao.AuthorArtDAO
 }
 
 func (c *CacheArticleRepo) Update(ctx context.Context, art domain.Article) (int64, error) {
@@ -31,6 +37,29 @@ func (c *CacheArticleRepo) Insert(ctx context.Context, art domain.Article) (int6
     Content:  art.Content,
     AuthorId: art.Author.Id,
   })
+}
+
+func (c *CacheArticleRepo) Sync(ctx context.Context, art domain.Article) (int64, error) {
+  //  1.保存到制作库
+  //  2.保存到线上库
+  var (
+    id  int64 = art.Id
+    err error
+  )
+
+  if id > 0 {
+    id, err = c.authorDao.Update(ctx, c.toEntity(art))
+  } else {
+    id, err = c.authorDao.Insert(ctx, c.toEntity(art))
+  }
+  if err != nil {
+    return id, err
+  }
+  // 考虑线上库可能有或者没有
+  // upsert 写法（update or insert）
+  err = c.readerDao.Upsert(ctx, c.toEntity(art))
+
+  return id, err
 }
 
 func (c *CacheArticleRepo) toEntity(art domain.Article) dao.Article {
@@ -56,8 +85,10 @@ func (c *CacheArticleRepo) toDomain(art dao.Article) domain.Article {
 
 }
 
-func NewArticleRepo(dao dao.ArticleDAO) ArticleRepo {
+func NewArticleRepo(d dao.ArticleDAO, r dao.ReaderArtDAO, a dao.AuthorArtDAO) ArticleRepo {
   return &CacheArticleRepo{
-    dao: dao,
+    dao:       d,
+    readerDao: r,
+    authorDao: a,
   }
 }

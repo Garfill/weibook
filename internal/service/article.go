@@ -68,6 +68,10 @@ func (a *ArticleService) Publish(ctx context.Context, art domain.Article) (int64
   return id, err
 }
 
+func (a *ArticleService) PublishV1(ctx context.Context, art domain.Article) (int64, error) {
+  return a.repo.Sync(ctx, art)
+}
+
 // 草稿和线上不分库
 func NewArticleSvcV1(repo article.ArticleRepo) ArticleSvc {
   return &ArticleService{

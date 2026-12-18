@@ -28,6 +28,18 @@ func (m *MyLogger) toZapFields(args ...Field) []zap.Field {
   return res
 }
 
+func (l *MyLogger) String(key string, value any) Field {
+  return Field{
+    key, value,
+  }
+}
+
+func (l *MyLogger) Error(value any) Field {
+  return Field{
+    "error", value,
+  }
+}
+
 func NewLogger(l *zap.Logger) Logger {
   return &MyLogger{
     l: l,

@@ -4,6 +4,7 @@ import (
   "context"
   "errors"
   "gorm.io/gorm"
+  "gorm.io/gorm/clause"
   "gorm.io/plugin/soft_delete"
 )
 
@@ -12,6 +13,7 @@ type ArticleDAO interface {
   Update(ctx context.Context, article Article) (int64, error)
   UpdateV1(ctx context.Context, article Article) (int64, error)
   FindById(ctx context.Context, id int64) (Article, error)
+  Sync(ctx context.Context, art Article) (int64, error)
 }
 
 type ArticleGORMDAO struct {
@@ -71,6 +73,43 @@ func (a *ArticleGORMDAO) UpdateV1(ctx context.Context, art Article) (int64, erro
   return art.Id, nil
 }
 
+func (a *ArticleGORMDAO) Sync(ctx context.Context, art Article) (int64, error) {
+  var id = art.Id
+  var err error
+  a.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+    // 这里面要使用tx操作数据库
+    // 如果直接用 a.db 方法，则是没用到tx
+    txDao := NewArticleDAO(tx)
+    if id > 0 {
+      id, err = txDao.UpdateV1(ctx, art)
+    } else {
+      id, err = txDao.Insert(ctx, art)
+    }
+    if err != nil {
+      id = 0
+      return err
+    }
+
+    art.Id = id
+    // upsert
+    // insert xxx into t on duplicate key update title=?
+    pub := PublishedArticle(art)
+    err = tx.Clauses(clause.OnConflict{
+      // 冲突列
+      Columns: []clause.Column{{Name: "id"}},
+      // 更新数据
+      DoUpdates: clause.Assignments(
+        map[string]interface{}{
+          "title":   pub.Title,
+          "content": pub.Content,
+        }),
+    }).Create(&pub).Error
+    return err
+  })
+
+  return id, err
+}
+
 func NewArticleDAO(db *gorm.DB) ArticleDAO {
   return &ArticleGORMDAO{
     db: db,
@@ -89,3 +128,5 @@ type Article struct {
   UpdatedAt int64                 `gorm:"autoUpdateTime:milli"`
   DeletedAt soft_delete.DeletedAt `gorm:"softDelete:milli"`
 }
+
+type PublishedArticle Article

@@ -61,6 +61,7 @@ func (a *ArticleGORMDAO) UpdateV1(ctx context.Context, art Article) (int64, erro
     Updates(map[string]interface{}{
       "content": art.Content,
       "title":   art.Title,
+      "status":  art.Status,
     })
 
   if res.Error != nil {
@@ -95,13 +96,14 @@ func (a *ArticleGORMDAO) Sync(ctx context.Context, art Article) (int64, error) {
     // insert xxx into t on duplicate key update title=?
     pub := PublishedArticle(art)
     err = tx.Clauses(clause.OnConflict{
-      // 冲突列
+      // 冲突列，该写法不适用mysql
       Columns: []clause.Column{{Name: "id"}},
       // 更新数据
       DoUpdates: clause.Assignments(
         map[string]interface{}{
           "title":   pub.Title,
           "content": pub.Content,
+          "status":  pub.Status,
         }),
     }).Create(&pub).Error
     return err
@@ -122,6 +124,7 @@ type Article struct {
   Title    string `gorm:"type:varchar(1024)"`
   Content  string `gorm:"type:blob"`
   AuthorId int64  `gorm:"index:idx_author;not null"`
+  Status   uint8
 
   // 时间存 时间戳不受时区影响
   CreatedAt int64                 `gorm:"autoCreateTime:milli"`

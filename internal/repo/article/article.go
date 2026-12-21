@@ -22,21 +22,11 @@ type CacheArticleRepo struct {
 }
 
 func (c *CacheArticleRepo) Update(ctx context.Context, art domain.Article) (int64, error) {
-  return c.dao.UpdateV1(ctx, dao.Article{
-    Id:       art.Id,
-    Title:    art.Title,
-    Content:  art.Content,
-    AuthorId: art.Author.Id,
-  })
+  return c.dao.UpdateV1(ctx, c.toEntity(art))
 }
 
 func (c *CacheArticleRepo) Insert(ctx context.Context, art domain.Article) (int64, error) {
-  return c.dao.Insert(ctx, dao.Article{
-    Id:       art.Id,
-    Title:    art.Title,
-    Content:  art.Content,
-    AuthorId: art.Author.Id,
-  })
+  return c.dao.Insert(ctx, c.toEntity(art))
 }
 
 func (c *CacheArticleRepo) Sync(ctx context.Context, art domain.Article) (int64, error) {
@@ -68,6 +58,7 @@ func (c *CacheArticleRepo) toEntity(art domain.Article) dao.Article {
     Title:    art.Title,
     Content:  art.Content,
     AuthorId: art.Author.Id,
+    Status:   art.Status.ToUint8(),
   }
 }
 
@@ -79,8 +70,9 @@ func (c *CacheArticleRepo) toDomain(art dao.Article) domain.Article {
     Author: domain.Author{
       Id: art.AuthorId,
     },
-    Ctime: art.CreatedAt,
-    Utime: art.UpdatedAt,
+    Ctime:  art.CreatedAt,
+    Utime:  art.UpdatedAt,
+    Status: domain.ArtStatus(art.Status),
   }
 
 }

@@ -22,6 +22,7 @@ type ArticleService struct {
 }
 
 func (a *ArticleService) Save(ctx context.Context, art domain.Article) (int64, error) {
+  art.Status = domain.ArtStatusUnpublish
   if art.Id > 0 {
     id, err := a.author.Update(ctx, art)
     return id, err
@@ -31,6 +32,7 @@ func (a *ArticleService) Save(ctx context.Context, art domain.Article) (int64, e
 
 func (a *ArticleService) Publish(ctx context.Context, art domain.Article) (int64, error) {
   // 插入制作库
+  art.Status = domain.ArtStatusPublished
   var (
     id  int64
     err error
@@ -69,6 +71,8 @@ func (a *ArticleService) Publish(ctx context.Context, art domain.Article) (int64
 }
 
 func (a *ArticleService) PublishV1(ctx context.Context, art domain.Article) (int64, error) {
+  // 发表需要更改状态
+  art.Status = domain.ArtStatusPublished
   return a.repo.Sync(ctx, art)
 }
 

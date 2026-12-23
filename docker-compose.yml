@@ -20,6 +20,15 @@ services:
     ports:
       - '6379:6379'
 
+  mongodb:
+    image: mongo:8.3
+    restart: always
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: 123456789
+    ports:
+      - 27017:27017
+
 #  远程配置中心
 #  etcd:
 #    image: "quay.io/coreos/etcd:v3.5.13"

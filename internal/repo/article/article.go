@@ -4,6 +4,7 @@ import (
   "context"
   "time"
   "weibook/internal/domain"
+  "weibook/internal/repo/cache"
   "weibook/internal/repo/dao"
   "weibook/internal/util"
 )
@@ -17,7 +18,8 @@ type ArticleRepo interface {
 }
 
 type CacheArticleRepo struct {
-  dao dao.ArticleDAO
+  dao   dao.ArticleDAO
+  cache cache.ArticleCache
 
   // 操作两个dao的实现
   readerDao dao.ReaderArtDAO
@@ -63,7 +65,24 @@ func (c *CacheArticleRepo) GetByAuthor(ctx context.Context, uid int64, offset in
   res := util.SliceMap(arts, func(id int, s dao.Article) domain.Article {
     return c.toDomain(s)
   })
+
+  go func() {
+    // 后台任务预缓存
+    cc, cancel := context.WithTimeout(context.Background(), time.Second)
+    defer cancel()
+    c.preCache(cc, res)
+  }()
   return res, nil
+}
+
+func (c CacheArticleRepo) preCache(ctx context.Context, arts []domain.Article) {
+  const size = 1024 * 1024
+  if len(arts) > 0 && len(arts[0].Content) < size {
+    err := c.cache.Set(ctx, arts[0])
+    if err != nil {
+      // 日志记录缓存失败
+    }
+  }
 }
 
 func (c *CacheArticleRepo) toEntity(art domain.Article) dao.Article {

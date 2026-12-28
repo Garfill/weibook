@@ -79,6 +79,11 @@ func (h *ArticleHandler) list(ctx *gin.Context, req util.ListReq) (util.Result, 
       Msg:  "系统错误",
     }, err
   }
+
+  return util.Result{
+    Code: 0,
+    Data: res,
+  }, nil
 }
 
 type Req struct {

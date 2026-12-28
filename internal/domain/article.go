@@ -1,13 +1,24 @@
 package domain
 
+import "time"
+
 type Article struct {
   Id      int64
   Title   string
   Content string
-  Ctime   int64
-  Utime   int64
+  Ctime   time.Time
+  Utime   time.Time
   Author
   Status ArtStatus
+}
+
+// 摘要内容
+func (a Article) Abstract() string {
+  content := []rune(a.Content)
+  if len(content) <= 100 {
+    return a.Content
+  }
+  return string(content[:100])
 }
 
 const (

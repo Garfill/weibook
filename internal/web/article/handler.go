@@ -6,6 +6,7 @@ import (
   "weibook/internal/domain"
   "weibook/internal/result"
   "weibook/internal/service"
+  "weibook/internal/util"
   "weibook/internal/web/jwt"
 )
 
@@ -23,6 +24,7 @@ func (h *ArticleHandler) RegisterRoutes(server *gin.Engine) {
   g := server.Group("/articles")
   g.POST("/edit", h.Edit)
   g.POST("/publish", h.Publish)
+  g.POST("/list", util.WrapBody[util.ListReq](h.list))
 }
 
 func (h *ArticleHandler) Edit(ctx *gin.Context) {
@@ -66,7 +68,17 @@ func (h *ArticleHandler) Publish(ctx *gin.Context) {
   ctx.JSON(http.StatusOK, result.Result[int64]{
     Data: id,
   })
+}
 
+func (h *ArticleHandler) list(ctx *gin.Context, req util.ListReq) (util.Result, error) {
+  uc := ctx.MustGet("userInfo").(jwt.UserClaim)
+  res, err := h.svc.GetByAuthor(ctx, uc.Uid, req.PageNum, req.PageSize)
+  if err != nil {
+    return util.Result{
+      Code: 5,
+      Msg:  "系统错误",
+    }, err
+  }
 }
 
 type Req struct {

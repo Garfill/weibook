@@ -14,6 +14,7 @@ type ArticleDAO interface {
   UpdateV1(ctx context.Context, article Article) (int64, error)
   FindById(ctx context.Context, id int64) (Article, error)
   Sync(ctx context.Context, art Article) (int64, error)
+  GetByAuthor(ctx context.Context, author int64, pageSize, pageNum int) ([]Article, error)
 }
 
 type ArticleGORMDAO struct {
@@ -110,6 +111,18 @@ func (a *ArticleGORMDAO) Sync(ctx context.Context, art Article) (int64, error) {
   })
 
   return id, err
+}
+
+func (a *ArticleGORMDAO) GetByAuthor(ctx context.Context, author int64, offset, limit int) ([]Article, error) {
+  var arts []Article
+  // 注意让 order 字段命中索引
+  err := a.db.WithContext(ctx).Model(&Article{}).
+    Where("author_id = ?", author).
+    Offset(offset).
+    Limit(limit).
+    Order("create_at DESC").
+    Find(&arts).Error
+  return arts, err
 }
 
 func NewArticleDAO(db *gorm.DB) ArticleDAO {

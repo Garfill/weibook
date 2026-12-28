@@ -2,8 +2,10 @@ package article
 
 import (
   "context"
+  "time"
   "weibook/internal/domain"
   "weibook/internal/repo/dao"
+  "weibook/internal/util"
 )
 
 type ArticleRepo interface {
@@ -11,6 +13,7 @@ type ArticleRepo interface {
   Update(ctx context.Context, art domain.Article) (int64, error)
   // 存储并且同步数据
   Sync(ctx context.Context, art domain.Article) (int64, error)
+  GetByAuthor(ctx context.Context, uid int64, offset int, limit int) ([]domain.Article, error)
 }
 
 type CacheArticleRepo struct {
@@ -52,6 +55,17 @@ func (c *CacheArticleRepo) Sync(ctx context.Context, art domain.Article) (int64,
   return id, err
 }
 
+func (c *CacheArticleRepo) GetByAuthor(ctx context.Context, uid int64, offset int, limit int) ([]domain.Article, error) {
+  arts, err := c.dao.GetByAuthor(ctx, uid, offset, limit)
+  if err != nil {
+    return nil, err
+  }
+  res := util.SliceMap(arts, func(id int, s dao.Article) domain.Article {
+    return c.toDomain(s)
+  })
+  return res, nil
+}
+
 func (c *CacheArticleRepo) toEntity(art domain.Article) dao.Article {
   return dao.Article{
     Id:       art.Id,
@@ -70,8 +84,8 @@ func (c *CacheArticleRepo) toDomain(art dao.Article) domain.Article {
     Author: domain.Author{
       Id: art.AuthorId,
     },
-    Ctime:  art.CreatedAt,
-    Utime:  art.UpdatedAt,
+    Ctime:  time.UnixMilli(art.CreatedAt),
+    Utime:  time.UnixMilli(art.UpdatedAt),
     Status: domain.ArtStatus(art.Status),
   }
 

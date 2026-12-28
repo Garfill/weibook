@@ -11,6 +11,7 @@ import (
 type ArticleSvc interface {
   Save(ctx context.Context, art domain.Article) (int64, error)
   Publish(ctx context.Context, art domain.Article) (int64, error)
+  GetByAuthor(ctx context.Context, id int64, num int, size int) ([]domain.Article, error)
 }
 
 type ArticleService struct {
@@ -74,6 +75,11 @@ func (a *ArticleService) PublishV1(ctx context.Context, art domain.Article) (int
   // 发表需要更改状态
   art.Status = domain.ArtStatusPublished
   return a.repo.Sync(ctx, art)
+}
+
+func (a *ArticleService) GetByAuthor(ctx context.Context, uid int64, num int, size int) ([]domain.Article, error) {
+  offset := size * (num - 1)
+  return a.repo.GetByAuthor(ctx, uid, offset, size)
 }
 
 // 草稿和线上不分库

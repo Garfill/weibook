@@ -6,6 +6,7 @@ import (
   "gorm.io/gorm"
   "gorm.io/gorm/clause"
   "gorm.io/plugin/soft_delete"
+  "weibook/internal/domain"
 )
 
 type ArticleDAO interface {
@@ -28,7 +29,7 @@ func (a *ArticleGORMDAO) Insert(ctx context.Context, art Article) (int64, error)
 
 func (a *ArticleGORMDAO) FindById(ctx context.Context, id int64) (Article, error) {
   var art Article
-  err := a.db.WithContext(ctx).Where("id=?", id).First(&art).Error
+  err := a.db.WithContext(ctx).Where("id=? AND status = ? ", id, domain.ArtStatusPublished).First(&art).Error
   return art, err
 }
 

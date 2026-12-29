@@ -3,6 +3,7 @@ package article
 import (
   "github.com/gin-gonic/gin"
   "net/http"
+  "strconv"
   "weibook/internal/domain"
   "weibook/internal/result"
   "weibook/internal/service"
@@ -11,12 +12,16 @@ import (
 )
 
 type ArticleHandler struct {
-  svc service.ArticleSvc
+  svc     service.ArticleSvc
+  intrSvc service.ArtInteract
+  biz     string
 }
 
-func NewArticleHandler(svc service.ArticleSvc) *ArticleHandler {
+func NewArticleHandler(svc service.ArticleSvc, intr service.ArtInteract) *ArticleHandler {
   return &ArticleHandler{
-    svc: svc,
+    svc:     svc,
+    intrSvc: intr,
+    biz:     "article",
   }
 }
 
@@ -24,7 +29,8 @@ func (h *ArticleHandler) RegisterRoutes(server *gin.Engine) {
   g := server.Group("/articles")
   g.POST("/edit", h.Edit)
   g.POST("/publish", h.Publish)
-  g.POST("/list", util.WrapBody[util.ListReq](h.list))
+  g.POST("/list", util.WrapBody[util.ListReq](h.List))
+  g.POST("/:id", h.PubDetail)
 }
 
 func (h *ArticleHandler) Edit(ctx *gin.Context) {
@@ -70,7 +76,7 @@ func (h *ArticleHandler) Publish(ctx *gin.Context) {
   })
 }
 
-func (h *ArticleHandler) list(ctx *gin.Context, req util.ListReq) (util.Result, error) {
+func (h *ArticleHandler) List(ctx *gin.Context, req util.ListReq) (util.Result, error) {
   uc := ctx.MustGet("userInfo").(jwt.UserClaim)
   res, err := h.svc.GetByAuthor(ctx, uc.Uid, req.PageNum, req.PageSize)
   if err != nil {
@@ -84,6 +90,29 @@ func (h *ArticleHandler) list(ctx *gin.Context, req util.ListReq) (util.Result, 
     Code: 0,
     Data: res,
   }, nil
+}
+
+func (h *ArticleHandler) PubDetail(ctx *gin.Context) {
+  artIdStr := ctx.Param("id")
+  id, err := strconv.ParseInt(artIdStr, 10, 64)
+  if err != nil {
+    ctx.JSON(http.StatusOK, util.Result{
+      Code: 4,
+      Msg:  "参数错误",
+    })
+    return
+  }
+
+  art, err := h.svc.GetPubById(ctx, id)
+
+  go func() {
+    h.intrSvc.IncrReadCnt(ctx, h.biz, art.Id)
+  }()
+
+  ctx.JSON(http.StatusOK, util.Result{
+    Code: 0,
+    Data: art,
+  })
 }
 
 type Req struct {

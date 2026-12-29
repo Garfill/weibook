@@ -2,8 +2,10 @@ package article
 
 import (
   "context"
+  "github.com/gin-gonic/gin"
   "time"
   "weibook/internal/domain"
+  "weibook/internal/repo"
   "weibook/internal/repo/cache"
   "weibook/internal/repo/dao"
   "weibook/internal/util"
@@ -15,11 +17,13 @@ type ArticleRepo interface {
   // 存储并且同步数据
   Sync(ctx context.Context, art domain.Article) (int64, error)
   GetByAuthor(ctx context.Context, uid int64, offset int, limit int) ([]domain.Article, error)
+  GetPubById(ctx *gin.Context, id int64) (domain.Article, error)
 }
 
 type CacheArticleRepo struct {
-  dao   dao.ArticleDAO
-  cache cache.ArticleCache
+  dao      dao.ArticleDAO
+  cache    cache.ArticleCache
+  userRepo repo.UserRepo
 
   // 操作两个dao的实现
   readerDao dao.ReaderArtDAO
@@ -75,7 +79,7 @@ func (c *CacheArticleRepo) GetByAuthor(ctx context.Context, uid int64, offset in
   return res, nil
 }
 
-func (c CacheArticleRepo) preCache(ctx context.Context, arts []domain.Article) {
+func (c *CacheArticleRepo) preCache(ctx context.Context, arts []domain.Article) {
   const size = 1024 * 1024
   if len(arts) > 0 && len(arts[0].Content) < size {
     err := c.cache.Set(ctx, arts[0])
@@ -83,6 +87,21 @@ func (c CacheArticleRepo) preCache(ctx context.Context, arts []domain.Article) {
       // 日志记录缓存失败
     }
   }
+}
+
+func (c *CacheArticleRepo) GetPubById(ctx *gin.Context, id int64) (domain.Article, error) {
+  art, err := c.dao.FindById(ctx, id)
+  if err != nil {
+    return domain.Article{}, err
+  }
+  res := c.toDomain(art)
+
+  author, err := c.userRepo.FindById(ctx, art.AuthorId)
+  if err != nil {
+    return domain.Article{}, err
+  }
+  res.Author.Name = author.Name
+  return res, nil
 }
 
 func (c *CacheArticleRepo) toEntity(art domain.Article) dao.Article {
@@ -110,10 +129,11 @@ func (c *CacheArticleRepo) toDomain(art dao.Article) domain.Article {
 
 }
 
-func NewArticleRepo(d dao.ArticleDAO, r dao.ReaderArtDAO, a dao.AuthorArtDAO) ArticleRepo {
+func NewArticleRepo(d dao.ArticleDAO, r dao.ReaderArtDAO, a dao.AuthorArtDAO, u repo.UserRepo) ArticleRepo {
   return &CacheArticleRepo{
     dao:       d,
     readerDao: r,
     authorDao: a,
+    userRepo:  u,
   }
 }

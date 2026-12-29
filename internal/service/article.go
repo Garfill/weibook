@@ -3,6 +3,7 @@ package service
 import (
   "context"
   "errors"
+  "github.com/gin-gonic/gin"
   "time"
   "weibook/internal/domain"
   "weibook/internal/repo/article"
@@ -12,6 +13,7 @@ type ArticleSvc interface {
   Save(ctx context.Context, art domain.Article) (int64, error)
   Publish(ctx context.Context, art domain.Article) (int64, error)
   GetByAuthor(ctx context.Context, id int64, num int, size int) ([]domain.Article, error)
+  GetPubById(ctx *gin.Context, id int64) (domain.Article, error)
 }
 
 type ArticleService struct {
@@ -80,6 +82,10 @@ func (a *ArticleService) PublishV1(ctx context.Context, art domain.Article) (int
 func (a *ArticleService) GetByAuthor(ctx context.Context, uid int64, num int, size int) ([]domain.Article, error) {
   offset := size * (num - 1)
   return a.repo.GetByAuthor(ctx, uid, offset, size)
+}
+
+func (a *ArticleService) GetPubById(ctx *gin.Context, id int64) (domain.Article, error) {
+  return a.repo.GetPubById(ctx, id)
 }
 
 // 草稿和线上不分库

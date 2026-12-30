@@ -31,6 +31,7 @@ func (h *ArticleHandler) RegisterRoutes(server *gin.Engine) {
   g.POST("/publish", h.Publish)
   g.POST("/list", util.WrapBody[util.ListReq](h.List))
   g.POST("/:id", h.PubDetail)
+  g.POST("/like", util.WrapBody[LikeReq](h.Like))
 }
 
 func (h *ArticleHandler) Edit(ctx *gin.Context) {
@@ -113,6 +114,28 @@ func (h *ArticleHandler) PubDetail(ctx *gin.Context) {
     Code: 0,
     Data: art,
   })
+}
+
+func (h *ArticleHandler) Like(ctx *gin.Context, req LikeReq) (util.Result, error) {
+  uc := ctx.MustGet("userInfo").(jwt.UserClaim)
+  artId, like := req.Id, req.Like
+  var err error
+  if like {
+    // 点赞
+    err = h.intrSvc.Like(ctx, h.biz, artId, uc.Uid)
+  } else {
+    // 取消
+    err = h.intrSvc.CancelLike(ctx, h.biz, artId, uc.Uid)
+  }
+  if err != nil {
+    return util.Result{
+      Code: 5,
+      Msg:  "系统错误",
+    }, err
+  }
+  return util.Result{
+    Code: 0,
+  }, nil
 }
 
 type Req struct {
